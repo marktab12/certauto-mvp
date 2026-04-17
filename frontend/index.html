@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>CertAuto — Certidões Automáticas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0f1f3d;--navy-light:#1a3060;--navy-mid:#243a6e;
+  --gold:#c9a84c;--gold-light:#e8c876;--gold-dim:#a07c30;
+  --cream:#fafaf7;--white:#ffffff;
+  --slate:#64748b;--slate-light:#94a3b8;
+  --border:#e2e8f0;--border-dark:#cbd5e1;
+  --green:#16a34a;--green-bg:#f0fdf4;--green-border:#bbf7d0;
+  --amber:#d97706;--amber-bg:#fffbeb;--amber-border:#fde68a;
+  --red:#dc2626;--red-bg:#fef2f2;--red-border:#fecaca;
+  --blue:#1d4ed8;--blue-bg:#eff6ff;--blue-border:#bfdbfe;
+  --purple:#7c3aed;--purple-bg:#f5f3ff;--purple-border:#ddd6fe;
+  --radius:10px;--radius-lg:16px;
+  --font-display:'Fraunces',Georgia,serif;
+  --font-body:'DM Sans',-apple-system,sans-serif;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.05);
+  --shadow-lg:0 10px 40px rgba(15,31,61,.12);
+}
+body{font-family:var(--font-body);background:var(--cream);color:var(--navy);min-height:100vh;font-size:15px;line-height:1.6}
+input,select,button,textarea{font-family:var(--font-body);font-size:14px}
+a{color:inherit;text-decoration:none}
+
+/* ───── SCROLLBAR ───── */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border-dark);border-radius:3px}
+
+/* ───── INPUTS ───── */
+.input{display:block;width:100%;padding:10px 14px;border:1px solid var(--border-dark);border-radius:8px;background:var(--white);color:var(--navy);outline:none;transition:border-color .15s,box-shadow .15s}
+.input:focus{border-color:var(--navy-mid);box-shadow:0 0 0 3px rgba(36,58,110,.1)}
+select.input{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2364748b' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+
+/* ───── BUTTONS ───── */
+.btn{display:inline-flex;align-items:center;gap:7px;padding:10px 20px;border-radius:8px;border:1px solid var(--border-dark);background:var(--white);color:var(--navy);cursor:pointer;font-weight:500;transition:all .15s;white-space:nowrap;font-size:14px}
+.btn:hover{background:var(--cream);border-color:var(--border-dark)}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.btn-primary:hover{background:var(--navy-light);border-color:var(--navy-light)}
+.btn-gold{background:var(--gold);color:var(--white);border-color:var(--gold)}
+.btn-gold:hover{background:var(--gold-dim);border-color:var(--gold-dim)}
+.btn-sm{padding:6px 14px;font-size:13px}
+.btn-xs{padding:4px 10px;font-size:12px}
+.btn-danger{background:var(--red-bg);color:var(--red);border-color:var(--red-border)}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--slate)}
+.btn-ghost:hover{background:var(--cream);color:var(--navy)}
+.btn[disabled]{opacity:.5;cursor:not-allowed;transform:none}
+
+/* ───── BADGES ───── */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:500;border:1px solid transparent}
+.badge-valida   {background:var(--green-bg);color:var(--green);border-color:var(--green-border)}
+.badge-vencendo {background:var(--amber-bg);color:var(--amber);border-color:var(--amber-border)}
+.badge-vencida,
+.badge-erro     {background:var(--red-bg);color:var(--red);border-color:var(--red-border)}
+.badge-pendente {background:var(--blue-bg);color:var(--blue);border-color:var(--blue-border)}
+.badge-emitindo {background:var(--purple-bg);color:var(--purple);border-color:var(--purple-border)}
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.dot-valida  {background:var(--green)}
+.dot-vencendo{background:var(--amber)}
+.dot-vencida,.dot-erro{background:var(--red)}
+.dot-pendente{background:var(--blue)}
+.dot-emitindo{background:var(--purple)}
+
+/* ───── CARDS ───── */
+.card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow)}
+.metric{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px}
+
+/* ───── TABLE ───── */
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;padding:10px 16px;font-size:11px;font-weight:500;color:var(--slate);border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:.6px;white-space:nowrap;background:var(--cream)}
+td{padding:14px 16px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#f8f9fc}
+
+/* ───── MODAL ───── */
+.modal-overlay{position:fixed;inset:0;background:rgba(15,31,61,.35);display:flex;align-items:center;justify-content:center;z-index:200;backdrop-filter:blur(3px);animation:fadeIn .15s ease}
+.modal-box{background:var(--white);border-radius:var(--radius-lg);border:1px solid var(--border);padding:2rem;width:480px;max-width:94vw;box-shadow:var(--shadow-lg);animation:slideUp .2s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* ───── FORM ───── */
+.form-field{margin-bottom:16px}
+.form-label{display:block;font-size:12px;font-weight:500;color:var(--slate);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px}
+.form-help{font-size:12px;color:var(--slate-light);margin-top:4px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.toggle-row{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--cream);border-radius:8px;cursor:pointer}
+.toggle-row input[type=checkbox]{width:16px;height:16px;accent-color:var(--navy)}
+
+/* ───── SCREENS ───── */
+#screen-auth{display:flex;min-height:100vh}
+#screen-app{display:none;flex-direction:column;min-height:100vh}
+
+/* ───── AUTH ───── */
+.auth-left{flex:1;background:var(--navy);display:flex;flex-direction:column;justify-content:center;padding:3rem;position:relative;overflow:hidden}
+.auth-left::before{content:'';position:absolute;top:-40%;right:-20%;width:600px;height:600px;border-radius:50%;border:1px solid rgba(201,168,76,.12);pointer-events:none}
+.auth-left::after{content:'';position:absolute;bottom:-30%;left:-10%;width:400px;height:400px;border-radius:50%;border:1px solid rgba(201,168,76,.08);pointer-events:none}
+.auth-right{width:480px;flex-shrink:0;display:flex;align-items:center;justify-content:center;padding:2.5rem}
+.auth-logo{font-family:var(--font-display);font-size:32px;font-weight:600;color:var(--white);letter-spacing:-.5px;margin-bottom:.5rem}
+.auth-logo span{color:var(--gold)}
+.auth-tagline{font-size:15px;color:rgba(255,255,255,.6);line-height:1.6;margin-bottom:2.5rem}
+.auth-feature{display:flex;align-items:flex-start;gap:12px;margin-bottom:1rem}
+.auth-feature-icon{width:32px;height:32px;border-radius:8px;background:rgba(201,168,76,.15);border:1px solid rgba(201,168,76,.25);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.auth-feature-text{font-size:14px;color:rgba(255,255,255,.7);line-height:1.5}
+.auth-feature-title{font-size:14px;font-weight:500;color:var(--white);display:block;margin-bottom:2px}
+.auth-form-card{width:100%;max-width:380px}
+.auth-form-card h2{font-family:var(--font-display);font-size:26px;font-weight:600;color:var(--navy);margin-bottom:.3rem}
+.auth-form-card p{font-size:14px;color:var(--slate);margin-bottom:1.75rem}
+.auth-tab-row{display:flex;border-bottom:1px solid var(--border);margin-bottom:1.5rem}
+.auth-tab{padding:8px 0;margin-right:1.5rem;font-size:14px;font-weight:500;color:var(--slate);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s}
+.auth-tab.active{color:var(--navy);border-color:var(--gold)}
+.auth-divider{font-size:12px;color:var(--slate-light);text-align:center;margin:8px 0 16px}
+.errmsg{font-size:13px;color:var(--red);background:var(--red-bg);padding:10px 14px;border-radius:8px;margin-bottom:12px;border:1px solid var(--red-border);display:none}
+
+/* ───── TOPBAR ───── */
+.topbar{height:60px;background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 1.75rem;gap:16px;flex-shrink:0;position:sticky;top:0;z-index:100}
+.topbar-logo{font-family:var(--font-display);font-size:20px;font-weight:600;color:var(--navy);letter-spacing:-.3px}
+.topbar-logo span{color:var(--gold)}
+.topbar-sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.user-pill{display:flex;align-items:center;gap:8px;background:var(--cream);border:1px solid var(--border);border-radius:40px;padding:5px 14px 5px 5px;font-size:13px;font-weight:500;color:var(--navy)}
+.user-avatar{width:28px;height:28px;border-radius:50%;background:var(--navy);color:var(--white);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600}
+
+/* ───── LAYOUT ───── */
+.layout{display:flex;flex:1;min-height:0}
+.sidebar{width:228px;flex-shrink:0;background:var(--white);border-right:1px solid var(--border);padding:1.25rem 0;display:flex;flex-direction:column}
+.sidebar-section{padding:0 12px;margin-bottom:.5rem}
+.sidebar-label{font-size:10px;font-weight:500;color:var(--slate-light);text-transform:uppercase;letter-spacing:.8px;padding:0 10px;margin-bottom:4px;margin-top:12px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;font-size:14px;font-weight:500;color:var(--slate);cursor:pointer;transition:all .12s}
+.nav-item:hover{background:var(--cream);color:var(--navy)}
+.nav-item.active{background:var(--navy);color:var(--white)}
+.nav-item.active svg{opacity:1}
+.nav-item svg{opacity:.6;flex-shrink:0}
+.nav-badge{margin-left:auto;background:var(--red);color:var(--white);font-size:10px;font-weight:600;padding:1px 6px;border-radius:10px;line-height:1.6}
+.sidebar-footer{margin-top:auto;padding:12px;border-top:1px solid var(--border)}
+.plan-card{background:var(--navy);border-radius:10px;padding:14px;color:var(--white)}
+.plan-card p{font-size:12px;opacity:.7;margin-bottom:6px}
+.plan-card strong{font-size:13px;font-weight:500}
+.main{flex:1;overflow-y:auto;padding:2rem 2.25rem;max-width:1100px}
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.75rem;gap:12px;flex-wrap:wrap}
+.page-title{font-family:var(--font-display);font-size:24px;font-weight:600;color:var(--navy);line-height:1.2}
+.page-subtitle{font-size:13px;color:var(--slate);margin-top:4px}
+.metrics-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:1.75rem}
+.metric-label{font-size:11px;font-weight:500;color:var(--slate);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.metric-value{font-family:var(--font-display);font-size:30px;font-weight:600;line-height:1}
+.metric-sub{font-size:12px;color:var(--slate);margin-top:6px}
+
+/* ───── ONBOARDING ───── */
+.onboard-overlay{position:fixed;inset:0;background:rgba(15,31,61,.5);display:flex;align-items:center;justify-content:center;z-index:300;backdrop-filter:blur(4px)}
+.onboard-modal{background:var(--white);border-radius:20px;width:560px;max-width:94vw;box-shadow:var(--shadow-lg);overflow:hidden;animation:slideUp .25s ease}
+.onboard-header{background:var(--navy);padding:2rem;color:var(--white);position:relative;overflow:hidden}
+.onboard-header::after{content:'';position:absolute;right:-40px;top:-40px;width:200px;height:200px;border-radius:50%;border:1px solid rgba(201,168,76,.2)}
+.onboard-step-dots{display:flex;gap:6px;margin-bottom:1rem}
+.step-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3)}
+.step-dot.active{background:var(--gold);width:20px;border-radius:3px}
+.onboard-title{font-family:var(--font-display);font-size:22px;font-weight:600;margin-bottom:.4rem}
+.onboard-desc{font-size:14px;opacity:.7;line-height:1.5}
+.onboard-body{padding:1.75rem 2rem}
+.onboard-footer{padding:1rem 2rem 1.5rem;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border)}
+
+/* ───── EMPTY STATE ───── */
+.empty-state{text-align:center;padding:4rem 2rem}
+.empty-icon{width:64px;height:64px;border-radius:16px;background:var(--cream);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;margin:0 auto 1rem}
+.empty-title{font-size:16px;font-weight:500;color:var(--navy);margin-bottom:.4rem}
+.empty-text{font-size:14px;color:var(--slate);margin-bottom:1.25rem}
+
+/* ───── ALERT ───── */
+.alert{padding:12px 16px;border-radius:10px;font-size:13px;line-height:1.5;margin-bottom:1rem;display:flex;align-items:flex-start;gap:10px;border:1px solid}
+.alert-warn{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-border)}
+.alert-danger{background:var(--red-bg);color:var(--red);border-color:var(--red-border)}
+.alert-success{background:var(--green-bg);color:var(--green);border-color:var(--green-border)}
+.alert-info{background:var(--blue-bg);color:var(--blue);border-color:var(--blue-border)}
+
+/* ───── TOAST ───── */
+#toast-container{position:fixed;bottom:24px;right:24px;z-index:999;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--navy);color:var(--white);padding:12px 18px;border-radius:10px;font-size:14px;box-shadow:var(--shadow-lg);display:flex;align-items:center;gap:10px;animation:toastIn .25s ease;max-width:320px;border-left:3px solid var(--gold)}
+.toast.success{border-color:var(--green)}
+.toast.error{border-color:var(--red)}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+
+/* ───── SPINNER ───── */
+.spinner{width:13px;height:13px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .65s linear infinite;display:inline-block;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ───── PROGRESS BAR ───── */
+.progress{height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;border-radius:2px;background:var(--gold);transition:width .4s ease}
+
+/* ───── TABS ───── */
+.tab-row{display:flex;gap:4px;background:var(--cream);padding:4px;border-radius:10px;border:1px solid var(--border);width:fit-content;margin-bottom:1.25rem}
+.tab-btn{padding:7px 16px;border-radius:7px;font-size:13px;font-weight:500;color:var(--slate);cursor:pointer;border:none;background:transparent;transition:all .12s}
+.tab-btn.active{background:var(--white);color:var(--navy);box-shadow:var(--shadow)}
+
+/* ───── CHIP ───── */
+.chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:500;background:var(--cream);border:1px solid var(--border);color:var(--slate)}
+
+@media(max-width:900px){
+  .auth-left{display:none}
+  .auth-right{width:100%}
+  .metrics-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:600px){
+  .sidebar{display:none}
+  .main{padding:1.25rem}
+  .metrics-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ AUTH ═══════════════ -->
+<div id="screen-auth">
+  <div class="auth-left">
+    <div style="position:relative;z-index:1">
+      <div class="auth-logo">Cert<span>Auto</span></div>
+      <p class="auth-tagline">Emissão automática de certidões para<br>escritórios jurídicos e contábeis.</p>
+      <div class="auth-feature">
+        <div class="auth-feature-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c9a84c" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div class="auth-feature-text">
+          <span class="auth-feature-title">7 certidões automatizadas</span>
+          FGTS, CND Federal, CNDT, IBAMA, CND Estadual, Municipal e INSS — tudo em um lugar.
+        </div>
+      </div>
+      <div class="auth-feature">
+        <div class="auth-feature-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c9a84c" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div class="auth-feature-text">
+          <span class="auth-feature-title">Renovação automática</span>
+          Configure uma vez. O sistema renova sozinho dias antes do vencimento.
+        </div>
+      </div>
+      <div class="auth-feature">
+        <div class="auth-feature-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c9a84c" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div class="auth-feature-text">
+          <span class="auth-feature-title">PDFs prontos para download</span>
+          Histórico completo com todas as emissões arquivadas.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="auth-right">
+    <div class="auth-form-card">
+      <div style="font-family:var(--font-display);font-size:22px;font-weight:600;color:var(--navy);margin-bottom:.3rem">Bem-vindo</div>
+      <p style="font-size:14px;color:var(--slate);margin-bottom:1.5rem">Acesse sua conta ou crie uma grátis</p>
+      <div class="auth-tab-row">
+        <div class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Entrar</div>
+        <div class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Criar conta</div>
+      </div>
+      <!-- LOGIN -->
+      <div id="form-login">
+        <div id="l-err" class="errmsg"></div>
+        <div class="form-field"><label class="form-label">E-mail</label><input class="input" id="l-email" type="email" placeholder="seu@escritorio.com" /></div>
+        <div class="form-field"><label class="form-label">Senha</label><input class="input" id="l-senha" type="password" placeholder="••••••••" /></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="login()">Entrar</button>
+        <p style="font-size:12px;color:var(--slate);text-align:center;margin-top:12px">Não tem conta? <a href="#" onclick="switchAuthTab('register')" style="color:var(--navy);font-weight:500">Criar gratuitamente →</a></p>
+      </div>
+      <!-- REGISTER -->
+      <div id="form-register" style="display:none">
+        <div id="r-err" class="errmsg"></div>
+        <div class="field-row">
+          <div class="form-field"><label class="form-label">Nome</label><input class="input" id="r-nome" placeholder="Seu nome" /></div>
+          <div class="form-field"><label class="form-label">Escritório</label><input class="input" id="r-escritorio" placeholder="ABC Advocacia" /></div>
+        </div>
+        <div class="form-field"><label class="form-label">E-mail profissional</label><input class="input" id="r-email" type="email" placeholder="joao@escritorio.com.br" /></div>
+        <div class="form-field"><label class="form-label">Senha</label><input class="input" id="r-senha" type="password" placeholder="Mínimo 6 caracteres" /></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="register()">Criar conta grátis</button>
+        <p style="font-size:12px;color:var(--slate);text-align:center;margin-top:12px">Ao criar, você concorda com nossos <a href="#" style="color:var(--navy)">termos de uso</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ APP ═══════════════ -->
+<div id="screen-app">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo">Cert<span>Auto</span></div>
+    <div class="topbar-sep"></div>
+    <span style="font-size:13px;color:var(--slate)" id="topbar-escritorio"></span>
+    <div class="topbar-right">
+      <div class="user-pill">
+        <div class="user-avatar" id="user-initials">--</div>
+        <span id="user-nome-top"></span>
+      </div>
+      <button class="btn btn-sm btn-ghost" onclick="logout()">Sair</button>
+    </div>
+  </div>
+  <!-- LAYOUT -->
+  <div class="layout">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-label">Principal</div>
+        <div class="nav-item active" data-page="dashboard" onclick="navigate('dashboard')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          Dashboard
+          <span class="nav-badge" id="badge-urgente" style="display:none">0</span>
+        </div>
+        <div class="nav-item" data-page="certidoes" onclick="navigate('certidoes')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/></svg>
+          Certidões
+        </div>
+        <div class="nav-item" data-page="empresas" onclick="navigate('empresas')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Empresas
+        </div>
+        <div class="nav-item" data-page="historico" onclick="navigate('historico')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Histórico
+        </div>
+      </div>
+      <div class="sidebar-footer">
+        <div class="plan-card">
+          <p>Plano atual</p>
+          <strong>Free — 1 empresa</strong>
+          <div style="margin-top:10px">
+            <button class="btn btn-gold btn-sm" style="width:100%;justify-content:center;font-size:12px">Upgrade para Pro →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- MAIN -->
+    <div class="main" id="main-content"></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<div id="modal-root"></div>
+
+<script>
+// ═══════════════════════════════════════
+// ESTADO GLOBAL
+// ═══════════════════════════════════════
+const API = window.location.origin + '/api';
+let token = localStorage.getItem('ca_token');
+let user  = JSON.parse(localStorage.getItem('ca_user') || 'null');
+let page  = 'dashboard';
+
+const STATUS = {
+  valida:   {label:'Válida',     cls:'badge-valida',   dot:'dot-valida'},
+  vencendo: {label:'Vencendo',   cls:'badge-vencendo', dot:'dot-vencendo'},
+  vencida:  {label:'Vencida',    cls:'badge-vencida',  dot:'dot-vencida'},
+  pendente: {label:'Pendente',   cls:'badge-pendente', dot:'dot-pendente'},
+  emitindo: {label:'Emitindo…',  cls:'badge-emitindo', dot:'dot-emitindo'},
+  erro:     {label:'Erro',       cls:'badge-erro',     dot:'dot-erro'},
+};
+
+// ═══════════════════════════════════════
+// API
+// ═══════════════════════════════════════
+async function api(method, path, body) {
+  const r = await fetch(API + path, {
+    method,
+    headers: {'Content-Type':'application/json', ...(token ? {Authorization:'Bearer '+token} : {})},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.erro || 'Erro na requisição.');
+  return data;
+}
+
+// ═══════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════
+function toast(msg, type='info', dur=4000) {
+  const c = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  const icon = type==='success' ? '✓' : type==='error' ? '✕' : 'ℹ';
+  el.innerHTML = `<span style="font-size:15px">${icon}</span><span>${msg}</span>`;
+  c.appendChild(el);
+  setTimeout(() => { el.style.opacity='0'; el.style.transform='translateY(8px) scale(.96)'; el.style.transition='all .3s'; setTimeout(()=>el.remove(), 300); }, dur);
+}
+
+// ═══════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════
+function switchAuthTab(t) {
+  document.getElementById('form-login').style.display    = t==='login'    ? '' : 'none';
+  document.getElementById('form-register').style.display = t==='register' ? '' : 'none';
+  document.getElementById('tab-login').classList.toggle('active', t==='login');
+  document.getElementById('tab-register').classList.toggle('active', t==='register');
+}
+
+async function login() {
+  const email = document.getElementById('l-email').value.trim();
+  const senha = document.getElementById('l-senha').value;
+  const err   = document.getElementById('l-err');
+  err.style.display = 'none';
+  if (!email || !senha) { err.textContent='Preencha todos os campos.'; err.style.display=''; return; }
+  try {
+    const d = await api('POST', '/auth/login', {email, senha});
+    _setSession(d); showApp();
+  } catch(e) { err.textContent = e.message; err.style.display = ''; }
+}
+
+async function register() {
+  const nome      = document.getElementById('r-nome').value.trim();
+  const escritorio= document.getElementById('r-escritorio').value.trim();
+  const email     = document.getElementById('r-email').value.trim();
+  const senha     = document.getElementById('r-senha').value;
+  const err       = document.getElementById('r-err');
+  err.style.display = 'none';
+  if (!nome||!email||!senha) { err.textContent='Preencha todos os campos.'; err.style.display=''; return; }
+  if (senha.length < 6) { err.textContent='Senha deve ter ao menos 6 caracteres.'; err.style.display=''; return; }
+  try {
+    const d = await api('POST', '/auth/register', {nome, email, senha});
+    _setSession(d); showApp(true);
+  } catch(e) { err.textContent = e.message; err.style.display = ''; }
+}
+
+function _setSession(d) {
+  token = d.token; user = d.user;
+  localStorage.setItem('ca_token', token);
+  localStorage.setItem('ca_user', JSON.stringify(user));
+}
+
+function logout() {
+  token = null; user = null;
+  localStorage.removeItem('ca_token'); localStorage.removeItem('ca_user');
+  document.getElementById('screen-auth').style.display = 'flex';
+  document.getElementById('screen-app').style.display  = 'none';
+}
+
+// ═══════════════════════════════════════
+// APP INIT
+// ═══════════════════════════════════════
+function showApp(isNew = false) {
+  document.getElementById('screen-auth').style.display = 'none';
+  document.getElementById('screen-app').style.display  = 'flex';
+  document.getElementById('user-nome-top').textContent = user?.nome?.split(' ')[0] || '';
+  document.getElementById('topbar-escritorio').textContent = '';
+  const initials = (user?.nome||'U').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+  document.getElementById('user-initials').textContent = initials;
+  if (isNew) { showOnboarding(); } else { navigate('dashboard'); }
+}
+
+// ═══════════════════════════════════════
+// NAVIGATE
+// ═══════════════════════════════════════
+function navigate(p) {
+  page = p;
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.page === p));
+  ({dashboard:renderDashboard, certidoes:renderCertidoes, empresas:renderEmpresas, historico:renderHistorico})[p]?.();
+}
+
+// ═══════════════════════════════════════
+// ONBOARDING
+// ═══════════════════════════════════════
+let ob = {step:0, empresa_id:null};
+function showOnboarding() {
+  ob = {step:0, empresa_id:null};
+  _renderOnboard();
+}
+function _renderOnboard() {
+  const steps = [
+    {
+      title:'Vamos começar!',
+      desc:'Primeiro, cadastre a empresa que você quer monitorar.',
+      body:`
+        <div class="form-field"><label class="form-label">Razão Social</label><input class="input" id="ob-nome" placeholder="Empresa ABC Ltda" /></div>
+        <div class="form-field"><label class="form-label">CNPJ</label><input class="input" id="ob-cnpj" placeholder="00.000.000/0001-00" maxlength="18" oninput="fmtCNPJ(this)"/></div>
+        <div id="ob-err" class="errmsg"></div>`,
+      btnLabel:'Continuar →',
+      action: async () => {
+        const nome = document.getElementById('ob-nome').value.trim();
+        const cnpj = document.getElementById('ob-cnpj').value.trim();
+        const err  = document.getElementById('ob-err');
+        err.style.display='none';
+        if (!nome||!cnpj){err.textContent='Preencha nome e CNPJ.';err.style.display='';return false;}
+        try {
+          const r = await api('POST','/empresas',{nome,cnpj});
+          ob.empresa_id = r.id;
+          return true;
+        } catch(e){err.textContent=e.message;err.style.display='';return false;}
+      }
+    },
+    {
+      title:'Quais certidões monitorar?',
+      desc:'Selecione as certidões que deseja emitir automaticamente.',
+      body:`
+        <div style="display:grid;gap:8px" id="ob-tipos"></div>
+        <div id="ob-err2" class="errmsg"></div>`,
+      after: async () => {
+        const r = await api('GET','/certidoes/tipos');
+        document.getElementById('ob-tipos').innerHTML = r.map(t=>`
+          <label style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--cream);border-radius:8px;cursor:pointer;border:1px solid var(--border);transition:border-color .12s" onmouseover="this.style.borderColor='var(--navy-mid)'" onmouseout="this.style.borderColor='var(--border)'">
+            <input type="checkbox" value="${t.tipo}" checked style="width:16px;height:16px;accent-color:var(--navy)"/>
+            <div>
+              <div style="font-size:13px;font-weight:500;color:var(--navy)">${t.nome}</div>
+              <div style="font-size:12px;color:var(--slate)">${t.orgao} · Validade ${t.validade_dias} dias</div>
+            </div>
+          </label>`).join('');
+      },
+      btnLabel:'Emitir agora →',
+      action: async () => {
+        const selecionados = [...document.querySelectorAll('#ob-tipos input:checked')].map(i=>i.value);
+        if (!selecionados.length){const e=document.getElementById('ob-err2');e.textContent='Selecione ao menos 1 certidão.';e.style.display='';return false;}
+        for (const tipo of selecionados) {
+          try { await api('POST','/certidoes',{empresa_id:ob.empresa_id,tipo,auto_emitir:true}); } catch{}
+        }
+        return true;
+      }
+    },
+    {
+      title:'Tudo pronto! 🎉',
+      desc:'As certidões estão sendo emitidas. O sistema vai renová-las automaticamente antes do vencimento.',
+      body:`
+        <div class="alert alert-success"><span>✓</span> Emissão iniciada em background. Acompanhe no Dashboard.</div>
+        <div style="background:var(--cream);border-radius:10px;padding:1rem;font-size:13px;color:var(--slate);border:1px solid var(--border)">
+          <strong style="display:block;color:var(--navy);margin-bottom:6px">Próximos passos:</strong>
+          ✓ Adicione mais empresas no menu Empresas<br>
+          ✓ Configure a antecedência de renovação em cada certidão<br>
+          ✓ Baixe os PDFs quando a emissão estiver concluída
+        </div>`,
+      btnLabel:'Acessar Dashboard',
+      action: async () => {
+        // trigger emissão de todas as certidões criadas
+        try {
+          const certs = await api('GET','/certidoes');
+          for (const c of certs) { api('POST',`/emissao/${c.id}`).catch(()=>{}); }
+        } catch {}
+        return true;
+      }
+    }
+  ];
+
+  const s = steps[ob.step];
+  document.getElementById('modal-root').innerHTML = `
+  <div class="onboard-overlay">
+    <div class="onboard-modal">
+      <div class="onboard-header">
+        <div class="onboard-step-dots">
+          ${steps.map((_,i)=>`<div class="step-dot ${i===ob.step?'active':''}"></div>`).join('')}
+        </div>
+        <div class="onboard-title">${s.title}</div>
+        <div class="onboard-desc">${s.desc}</div>
+      </div>
+      <div class="onboard-body" id="ob-body">${s.body}</div>
+      <div class="onboard-footer">
+        ${ob.step>0?`<button class="btn btn-ghost btn-sm" onclick="ob.step--;_renderOnboard()">← Voltar</button>`:`<span></span>`}
+        <button class="btn btn-primary" onclick="obNext(${ob.step})">${s.btnLabel}</button>
+      </div>
+    </div>
+  </div>`;
+  if (s.after) s.after();
+
+  async function obNext(step) {
+    const action = steps[step].action;
+    const ok = action ? await action() : true;
+    if (!ok) return;
+    if (ob.step < steps.length - 1) { ob.step++; _renderOnboard(); }
+    else { document.getElementById('modal-root').innerHTML=''; navigate('dashboard'); }
+  }
+  window.obNext = obNext;
+}
+
+// ═══════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════
+async function renderDashboard() {
+  const mc = document.getElementById('main-content');
+  mc.innerHTML = loadingHTML();
+  const [certs, empresas] = await Promise.all([
+    api('GET','/certidoes').catch(()=>[]),
+    api('GET','/empresas').catch(()=>[]),
+  ]);
+  const validas   = certs.filter(c=>c.status==='valida').length;
+  const vencendo  = certs.filter(c=>c.status==='vencendo').length;
+  const atencao   = certs.filter(c=>['vencida','erro','pendente'].includes(c.status)).length;
+  const urgentes  = certs.filter(c=>['vencida','erro','vencendo'].includes(c.status));
+  const badge = document.getElementById('badge-urgente');
+  if (urgentes.length) { badge.textContent=urgentes.length; badge.style.display=''; } else { badge.style.display='none'; }
+
+  mc.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Painel de controle</div>
+        <div class="page-subtitle">Visão geral das certidões monitoradas</div>
+      </div>
+      <button class="btn btn-primary" onclick="modalCertidao()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Nova certidão
+      </button>
+    </div>
+
+    <div class="metrics-grid">
+      ${metricCard('Total',certs.length,'certidões monitoradas','var(--navy)')}
+      ${metricCard('Válidas',validas,'em dia','var(--green)')}
+      ${metricCard('Vencendo',vencendo,'renovação automática','var(--amber)')}
+      ${metricCard('Atenção',atencao,'requer ação','var(--red)')}
+    </div>
+
+    ${urgentes.length ? `
+    <div class="card" style="margin-bottom:1.5rem;padding:1.5rem">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+        <div style="font-size:14px;font-weight:500;color:var(--navy)">Requer atenção imediata</div>
+        <span class="chip">${urgentes.length} ${urgentes.length===1?'item':'itens'}</span>
+      </div>
+      ${urgentes.map(c=>{
+        const s=STATUS[c.status]||STATUS.pendente;
+        const dias=c.data_validade?Math.round((new Date(c.data_validade)-new Date())/86400000):null;
+        return `<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)">
+          <div>
+            <p style="font-size:14px;font-weight:500;color:var(--navy)">${c.nome}</p>
+            <p style="font-size:12px;color:var(--slate);margin-top:2px">${c.empresa_nome} · ${c.orgao}${dias!==null?' · '+(dias<0?Math.abs(dias)+'d vencida':dias+'d restantes'):''}</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span class="badge ${s.cls}"><span class="dot ${s.dot}"></span>${s.label}</span>
+            <button class="btn btn-sm btn-primary" onclick="emitirCert(${c.id})" id="btn-dash-${c.id}">Reemitir</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>` : ''}
+
+    <div class="card" style="padding:1.5rem">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+        <div style="font-size:14px;font-weight:500;color:var(--navy)">Empresas monitoradas</div>
+        <button class="btn btn-sm" onclick="navigate('empresas')">Ver todas</button>
+      </div>
+      ${empresas.length === 0 ? emptyState('Nenhuma empresa cadastrada','Configure sua primeira empresa para começar','navigate(\'empresas\')','Adicionar empresa') :
+        empresas.map(e=>{
+          const ec = certs.filter(c=>c.empresa_id===e.id);
+          const ok = ec.filter(c=>c.status==='valida').length;
+          const total = ec.length;
+          const pct = total ? Math.round(ok/total*100) : 0;
+          return `<div style="display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--border)">
+            <div style="width:40px;height:40px;border-radius:10px;background:var(--cream);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:600;font-size:15px;color:var(--navy);flex-shrink:0">${e.nome[0]}</div>
+            <div style="flex:1;min-width:0">
+              <p style="font-size:14px;font-weight:500;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e.nome}</p>
+              <p style="font-size:12px;color:var(--slate)">${e.cnpj}</p>
+              <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+                <div class="progress" style="flex:1;max-width:120px"><div class="progress-fill" style="width:${pct}%;background:${pct>=80?'var(--green)':pct>=50?'var(--amber)':'var(--red)'}"></div></div>
+                <span style="font-size:11px;color:var(--slate)">${ok}/${total} ok</span>
+              </div>
+            </div>
+            <button class="btn btn-xs" onclick="navigate('certidoes')">Ver certidões</button>
+          </div>`;
+        }).join('')}
+    </div>`;
+}
+
+function metricCard(label, val, sub, color) {
+  return `<div class="metric">
+    <div class="metric-label">${label}</div>
+    <div class="metric-value" style="color:${color}">${val}</div>
+    <div class="metric-sub">${sub}</div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════
+// CERTIDÕES
+// ═══════════════════════════════════════
+let fStatus = 'all', fEmpresa = '';
+async function renderCertidoes() {
+  const mc = document.getElementById('main-content');
+  mc.innerHTML = loadingHTML();
+  const [certs, empresas, tipos] = await Promise.all([
+    api('GET','/certidoes').catch(()=>[]),
+    api('GET','/empresas').catch(()=>[]),
+    api('GET','/certidoes/tipos').catch(()=>[]),
+  ]);
+  window._certs = certs; window._empresas = empresas; window._tipos = tipos;
+  _renderCertList();
+}
+
+function _renderCertList() {
+  const mc = document.getElementById('main-content');
+  let certs = window._certs || [];
+  const empresas = window._empresas || [];
+  if (fStatus !== 'all') certs = certs.filter(c=>c.status===fStatus);
+  if (fEmpresa) certs = certs.filter(c=>String(c.empresa_id)===fEmpresa);
+
+  mc.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Certidões</div>
+        <div class="page-subtitle">Gerencie e emita certidões por empresa</div>
+      </div>
+      <button class="btn btn-primary" onclick="modalCertidao()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Adicionar certidão
+      </button>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:1.25rem">
+      <div class="tab-row">
+        ${['all','valida','vencendo','vencida','pendente','erro'].map(s=>`
+          <div class="tab-btn ${fStatus===s?'active':''}" onclick="fStatus='${s}';_renderCertList()">${s==='all'?'Todas':(STATUS[s]?.label||s)}</div>`).join('')}
+      </div>
+      <select class="input" style="width:190px;margin-left:auto" onchange="fEmpresa=this.value;_renderCertList()">
+        <option value="">Todas as empresas</option>
+        ${empresas.map(e=>`<option value="${e.id}" ${fEmpresa==e.id?'selected':''}>${e.nome}</option>`).join('')}
+      </select>
+    </div>
+    <div class="card">
+      ${certs.length===0 ? emptyState('Nenhuma certidão encontrada','Adicione uma nova certidão para começar','modalCertidao()','Adicionar certidão') : `
+      <div class="table-wrap"><table>
+        <thead><tr>
+          <th>Certidão</th><th>Empresa</th><th>Validade</th><th>Status</th><th>Auto</th><th style="text-align:right">Ações</th>
+        </tr></thead>
+        <tbody id="cert-list">
+          ${certs.map(c=>certRow(c)).join('')}
+        </tbody>
+      </table></div>`}
+    </div>`;
+}
+
+function certRow(c) {
+  const s = STATUS[c.status] || STATUS.pendente;
+  const val = c.data_validade ? new Date(c.data_validade).toLocaleDateString('pt-BR') : '—';
+  const dias = c.data_validade ? Math.round((new Date(c.data_validade)-new Date())/86400000) : null;
+  const diasColor = dias===null?'var(--slate)':dias<0?'var(--red)':dias<=15?'var(--amber)':'var(--slate)';
+  const diasStr = dias===null?'':(dias<0?`${Math.abs(dias)}d vencida`:dias===0?'Vence hoje':`${dias}d restantes`);
+  const isEmit = c.status==='emitindo';
+  return `<tr id="row-${c.id}">
+    <td>
+      <div style="font-weight:500;font-size:14px;color:var(--navy)">${c.nome}</div>
+      <div style="font-size:12px;color:var(--slate);margin-top:2px">${c.orgao}</div>
+    </td>
+    <td style="font-size:13px;color:var(--slate)">${c.empresa_nome}</td>
+    <td>
+      <div style="font-size:13px;color:var(--navy)">${val}</div>
+      <div style="font-size:11px;color:${diasColor};margin-top:2px">${diasStr}</div>
+    </td>
+    <td><span class="badge ${s.cls}"><span class="dot ${s.dot}"></span>${s.label}</span></td>
+    <td><span style="font-size:13px;color:var(--slate)">${c.auto_emitir?'Sim':'Não'}</span></td>
+    <td>
+      <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap">
+        ${c.pdf_path?`<a href="${API}/emissao/${c.id}/pdf" class="btn btn-xs" target="_blank">↓ PDF</a>`:''}
+        <button class="btn btn-xs btn-primary" onclick="emitirCert(${c.id})" id="btn-cert-${c.id}" ${isEmit?'disabled':''}>
+          ${isEmit?'<span class="spinner"></span>':(c.status==='valida'?'Reemitir':'Emitir')}
+        </button>
+        <button class="btn btn-xs btn-danger" onclick="delCert(${c.id})">✕</button>
+      </div>
+    </td>
+  </tr>`;
+}
+
+// ═══════════════════════════════════════
+// EMPRESAS
+// ═══════════════════════════════════════
+async function renderEmpresas() {
+  const mc = document.getElementById('main-content');
+  mc.innerHTML = loadingHTML();
+  const empresas = await api('GET','/empresas').catch(()=>[]);
+
+  mc.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Empresas</div>
+        <div class="page-subtitle">Gerencie o portfólio de clientes monitorados</div>
+      </div>
+      <button class="btn btn-primary" onclick="modalEmpresa()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Adicionar empresa
+      </button>
+    </div>
+    <div class="card">
+      ${empresas.length===0 ? emptyState('Nenhuma empresa cadastrada','Adicione a primeira empresa para começar a monitorar certidões','modalEmpresa()','Adicionar empresa') : `
+      <div class="table-wrap"><table>
+        <thead><tr><th>Razão Social</th><th>CNPJ</th><th>Cadastro</th><th style="text-align:right">Ações</th></tr></thead>
+        <tbody>
+          ${empresas.map(e=>`<tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px">
+                <div style="width:36px;height:36px;border-radius:8px;background:var(--navy);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:14px;color:var(--white);font-weight:600;flex-shrink:0">${e.nome[0]}</div>
+                <span style="font-weight:500;font-size:14px">${e.nome}</span>
+              </div>
+            </td>
+            <td style="font-size:13px;color:var(--slate);font-variant-numeric:tabular-nums">${e.cnpj}</td>
+            <td style="font-size:13px;color:var(--slate)">${new Date(e.created_at).toLocaleDateString('pt-BR')}</td>
+            <td>
+              <div style="display:flex;gap:6px;justify-content:flex-end">
+                <button class="btn btn-xs" onclick="navigate('certidoes')">Certidões</button>
+                <button class="btn btn-xs btn-danger" onclick="delEmpresa(${e.id},'${e.nome.replace(/'/g,"\\'")}')">Remover</button>
+              </div>
+            </td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`}
+    </div>`;
+}
+
+// ═══════════════════════════════════════
+// HISTÓRICO
+// ═══════════════════════════════════════
+async function renderHistorico() {
+  const mc = document.getElementById('main-content');
+  mc.innerHTML = loadingHTML();
+  const hist = await api('GET','/emissao/historico/geral').catch(()=>[]);
+
+  mc.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Histórico</div>
+        <div class="page-subtitle">Registro completo de emissões e eventos</div>
+      </div>
+    </div>
+    <div class="card">
+      ${hist.length===0 ? emptyState('Nenhum evento ainda','Os eventos aparecerão aqui conforme as certidões forem emitidas') : `
+      <div class="table-wrap"><table>
+        <thead><tr><th>Data/Hora</th><th>Certidão</th><th>Empresa</th><th>Evento</th><th>Detalhes</th></tr></thead>
+        <tbody>
+          ${hist.map(h=>{
+            const isOk = h.evento==='emitida';
+            const isErr= h.evento==='erro';
+            const color = isOk?'var(--green)':isErr?'var(--red)':'var(--slate)';
+            const icon  = isOk?'✓':isErr?'✕':'·';
+            return `<tr>
+              <td style="font-size:12px;color:var(--slate);white-space:nowrap">${new Date(h.created_at).toLocaleString('pt-BR')}</td>
+              <td style="font-size:13px;font-weight:500">${h.certidao_nome}</td>
+              <td style="font-size:13px;color:var(--slate)">${h.empresa_nome}</td>
+              <td><span style="font-size:13px;font-weight:500;color:${color}">${icon} ${h.evento}</span></td>
+              <td style="font-size:12px;color:var(--slate);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h.detalhes||'—'}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table></div>`}
+    </div>`;
+}
+
+// ═══════════════════════════════════════
+// MODAIS
+// ═══════════════════════════════════════
+function modalEmpresa() {
+  document.getElementById('modal-root').innerHTML = `
+  <div class="modal-overlay" onclick="closeModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <h2 style="font-family:var(--font-display);font-size:20px;font-weight:600;margin-bottom:.3rem">Adicionar empresa</h2>
+      <p style="font-size:13px;color:var(--slate);margin-bottom:1.5rem">Informe os dados do cliente a ser monitorado</p>
+      <div class="form-field"><label class="form-label">Razão Social</label><input class="input" id="me-nome" placeholder="Empresa ABC Ltda" /></div>
+      <div class="form-field"><label class="form-label">CNPJ</label><input class="input" id="me-cnpj" placeholder="00.000.000/0001-00" maxlength="18" oninput="fmtCNPJ(this)"/></div>
+      <div id="me-err" class="errmsg"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+        <button class="btn" onclick="closeModal()">Cancelar</button>
+        <button class="btn btn-primary" onclick="saveEmpresa()">Salvar empresa</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function saveEmpresa() {
+  const nome=document.getElementById('me-nome').value.trim();
+  const cnpj=document.getElementById('me-cnpj').value.trim();
+  const err =document.getElementById('me-err');
+  err.style.display='none';
+  try { await api('POST','/empresas',{nome,cnpj}); closeModal(); toast('Empresa adicionada!','success'); renderEmpresas(); }
+  catch(e){ err.textContent=e.message; err.style.display=''; }
+}
+
+async function delEmpresa(id, nome) {
+  if (!confirm(`Remover "${nome}" e todas as suas certidões?`)) return;
+  try { await api('DELETE',`/empresas/${id}`); toast('Empresa removida.'); renderEmpresas(); }
+  catch(e){ toast(e.message,'error'); }
+}
+
+async function modalCertidao() {
+  const [tipos, empresas] = await Promise.all([api('GET','/certidoes/tipos'), api('GET','/empresas')]);
+  document.getElementById('modal-root').innerHTML = `
+  <div class="modal-overlay" onclick="closeModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <h2 style="font-family:var(--font-display);font-size:20px;font-weight:600;margin-bottom:.3rem">Adicionar certidão</h2>
+      <p style="font-size:13px;color:var(--slate);margin-bottom:1.5rem">Selecione a empresa e o tipo de certidão</p>
+      ${!empresas.length?`<div class="alert alert-warn"><span>⚠</span> Cadastre uma empresa antes de adicionar certidões.</div>`:''}
+      <div class="form-field"><label class="form-label">Empresa</label>
+        <select class="input" id="mc-emp">${empresas.map(e=>`<option value="${e.id}">${e.nome} (${e.cnpj})</option>`).join('')}</select></div>
+      <div class="form-field"><label class="form-label">Tipo de certidão</label>
+        <select class="input" id="mc-tipo">${tipos.map(t=>`<option value="${t.tipo}">${t.nome} — ${t.orgao} (${t.validade_dias}d)</option>`).join('')}</select></div>
+      <div class="field-row">
+        <div class="form-field"><label class="form-label">Renovar com antecedência</label>
+          <select class="input" id="mc-dias">
+            <option value="7">7 dias antes</option><option value="15" selected>15 dias antes</option>
+            <option value="30">30 dias antes</option><option value="45">45 dias antes</option>
+          </select></div>
+        <div class="form-field" style="display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:2px">
+          <label class="toggle-row"><input type="checkbox" id="mc-auto" checked/><span style="font-size:13px;font-weight:500">Renovação automática</span></label>
+        </div>
+      </div>
+      <div id="mc-err" class="errmsg"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+        <button class="btn" onclick="closeModal()">Cancelar</button>
+        <button class="btn btn-primary" onclick="saveCertidao()" ${!empresas.length?'disabled':''}>Salvar e emitir</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function saveCertidao() {
+  const empresa_id = document.getElementById('mc-emp')?.value;
+  const tipo       = document.getElementById('mc-tipo').value;
+  const auto_emitir= document.getElementById('mc-auto').checked;
+  const dias       = parseInt(document.getElementById('mc-dias').value)||15;
+  const err        = document.getElementById('mc-err');
+  err.style.display='none';
+  try {
+    const c = await api('POST','/certidoes',{empresa_id,tipo,auto_emitir,dias_antecedencia:dias});
+    closeModal();
+    toast('Certidão adicionada! Emissão iniciada…','success');
+    await renderCertidoes();
+    emitirCert(c.id);
+  } catch(e){ err.textContent=e.message; err.style.display=''; }
+}
+
+async function delCert(id) {
+  if (!confirm('Remover esta certidão?')) return;
+  try { await api('DELETE',`/certidoes/${id}`); toast('Certidão removida.'); renderCertidoes(); }
+  catch(e){ toast(e.message,'error'); }
+}
+
+// ═══════════════════════════════════════
+// EMISSÃO + POLLING
+// ═══════════════════════════════════════
+async function emitirCert(id) {
+  const btns = document.querySelectorAll(`#btn-cert-${id},#btn-dash-${id}`);
+  btns.forEach(b=>{b.disabled=true;b.innerHTML='<span class="spinner"></span>';});
+  try {
+    await api('POST',`/emissao/${id}`);
+    toast('Emissão iniciada! Aguarde alguns instantes…');
+    pollCert(id);
+  } catch(e){
+    toast(e.message,'error');
+    btns.forEach(b=>{b.disabled=false;b.innerHTML='Emitir';});
+  }
+}
+
+function pollCert(id, tries=0) {
+  if (tries>30) return;
+  setTimeout(async ()=>{
+    try {
+      const c = await api('GET',`/emissao/${id}/status`);
+      if (c.status==='emitindo') { pollCert(id, tries+1); return; }
+      if (page==='certidoes') renderCertidoes();
+      else if (page==='dashboard') renderDashboard();
+      if (c.status==='valida') toast('Certidão emitida com sucesso!','success');
+      else if (c.status==='erro') toast('Falha na emissão. Verifique o histórico.','error');
+    } catch { pollCert(id, tries+1); }
+  }, 2500);
+}
+
+// ═══════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════
+function closeModal(e) {
+  if (!e || e.target.classList.contains('modal-overlay'))
+    document.getElementById('modal-root').innerHTML='';
+}
+
+function fmtCNPJ(el) {
+  let v = el.value.replace(/\D/g,'').slice(0,14);
+  if (v.length>12) v=v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d)/,'$1.$2.$3/$4-$5');
+  else if (v.length>8) v=v.replace(/^(\d{2})(\d{3})(\d{3})(\d+)/,'$1.$2.$3/$4');
+  else if (v.length>5) v=v.replace(/^(\d{2})(\d{3})(\d+)/,'$1.$2.$3');
+  else if (v.length>2) v=v.replace(/^(\d{2})(\d+)/,'$1.$2');
+  el.value=v;
+}
+
+function loadingHTML() {
+  return `<div style="display:flex;align-items:center;justify-content:center;padding:4rem;color:var(--slate)">
+    <span class="spinner" style="width:20px;height:20px;border-width:2px;margin-right:10px"></span> Carregando…
+  </div>`;
+}
+
+function emptyState(title, text, action='', btnLabel='') {
+  return `<div class="empty-state">
+    <div class="empty-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--slate)" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    </div>
+    <div class="empty-title">${title}</div>
+    <div class="empty-text">${text}</div>
+    ${btnLabel?`<button class="btn btn-primary" onclick="${action}">${btnLabel}</button>`:''}
+  </div>`;
+}
+
+// Init
+if (token && user) showApp();
+</script>
+</body>
+</html>
