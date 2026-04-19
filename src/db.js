@@ -27,6 +27,7 @@ const SCHEMA = `
     user_id INTEGER NOT NULL,
     nome TEXT NOT NULL,
     cnpj TEXT NOT NULL,
+  uf TEXT,
     created_at DATETIME DEFAULT (datetime('now'))
   );
   CREATE TABLE IF NOT EXISTS certidoes (

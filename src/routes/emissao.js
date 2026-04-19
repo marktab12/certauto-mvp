@@ -28,9 +28,21 @@ router.get('/:id/status', (req, res) => {
 });
 
 router.get('/:id/pdf', (req, res) => {
+  // Aceita token via query string para abertura direta no navegador
+  let userId = req.userId;
+  if (!userId && req.query.token) {
+    try {
+      const jwt = require('jsonwebtoken');
+      const decoded = jwt.verify(req.query.token, process.env.JWT_SECRET || 'segredo');
+      userId = decoded.id;
+    } catch(e) {
+      return res.status(401).json({ erro: 'Token inválido.' });
+    }
+  }
+  if (!userId) return res.status(401).json({ erro: 'Token não enviado.' });
   const cert = db.prepare(
     'SELECT c.pdf_path FROM certidoes c JOIN empresas e ON c.empresa_id = e.id WHERE c.id = ? AND e.user_id = ?'
-  ).get(req.params.id, req.userId);
+  ).get(req.params.id, userId);
   if (!cert?.pdf_path || !fs.existsSync(cert.pdf_path))
     return res.status(404).json({ erro: 'PDF não disponível.' });
   res.download(cert.pdf_path, path.basename(cert.pdf_path));
