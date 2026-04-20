@@ -13,7 +13,7 @@ const VALIDADES = {
 
 async function emitir(certidaoId) {
   const cert = db.prepare(
-    `SELECT c.*, e.cnpj, e.uf, e.nome AS empresa_nome
+    `SELECT c.*, e.cnpj, e.uf, e.municipio, e.nome AS empresa_nome
        FROM certidoes c JOIN empresas e ON c.empresa_id = e.id
       WHERE c.id = ?`
   ).get(certidaoId);
@@ -23,8 +23,9 @@ async function emitir(certidaoId) {
   console.log(`[emissão] "${cert.nome}" — CNPJ ${cert.cnpj}`);
 
   try {
-    const cnpj = cert.cnpj.replace(/\D/g, '');
-    const uf   = cert.uf || null;
+    const cnpj      = cert.cnpj.replace(/\D/g, '');
+    const uf        = cert.uf || null;
+    const municipio = cert.municipio || null;
     let pdfPath;
 
     switch (cert.tipo) {
@@ -33,8 +34,8 @@ async function emitir(certidaoId) {
       case 'cndt':          pdfPath = await IS.emitirCNDT(cnpj, PDF_DIR); break;
       case 'ibama':         pdfPath = await IS.emitirIBAMA(cnpj, PDF_DIR); break;
       case 'cnd_estadual':  pdfPath = await IS.emitirCNDEstadual(cnpj, PDF_DIR, uf); break;
-      case 'cnd_municipal': pdfPath = await IS.emitirCNDMunicipal(cnpj, PDF_DIR, uf); break;
-    case 'inss':        pdfPath = await IS.emitirINSS(cnpj, PDF_DIR); break;
+      case 'cnd_municipal': pdfPath = await IS.emitirCNDMunicipal(cnpj, PDF_DIR, uf, municipio); break;
+      case 'inss':          pdfPath = await IS.emitirINSS(cnpj, PDF_DIR); break;
       default:
         throw new Error(`Tipo "${cert.tipo}" ainda não integrado com Infosimples.`);
     }
@@ -63,7 +64,7 @@ async function emitir(certidaoId) {
 async function verificarVencimentos() {
   const hoje  = dayjs();
   const certs = db.prepare(
-    `SELECT c.*, e.cnpj, e.uf, e.nome AS empresa_nome
+    `SELECT c.*, e.cnpj, e.uf, e.municipio, e.nome AS empresa_nome
        FROM certidoes c JOIN empresas e ON c.empresa_id = e.id
       WHERE c.auto_emitir = 1 AND c.status NOT IN ('emitindo','erro')`
   ).all();

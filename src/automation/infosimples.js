@@ -6,7 +6,6 @@ const { baixarSiteReceipt } = require('./baixar-receipt');
 const TOKEN   = process.env.INFOSIMPLES_TOKEN;
 const BASE    = 'api.infosimples.com';
 
-// Tradução de erros da Infosimples para o cliente
 const ERROS = {
   600: 'Erro inesperado no serviço. Tente novamente em alguns minutos.',
   601: 'Token de acesso inválido. Contate o suporte.',
@@ -38,7 +37,7 @@ function traduzirErro(code, erroOriginal) {
 function chamarAPI(endpoint, params) {
   return new Promise((resolve, reject) => {
     const qs = new URLSearchParams({ token: TOKEN, timeout: 600, ...params }).toString();
-    const opts = { hostname: BASE, path: `/api/v2/consultas/${endpoint}?${qs}`, method: 'GET', timeout: 120000 };
+    const opts = { hostname: BASE, path: `/api/v2/consultas/${endpoint}?${qs}`, method: 'GET', timeout: 660000 };
     const req = https.request(opts, res => {
       const chunks = [];
       res.on('data', c => chunks.push(c));
@@ -63,22 +62,16 @@ function verificarResposta(json, nome) {
   return data;
 }
 
-// Tenta pegar PDF via site_receipts, senão gera com os dados
 async function obterPDF(json, cnpj, tipo, pdfDir, dadosFallback) {
   const filename = `${tipo}_${cnpj}_${Date.now()}.pdf`;
-
-  // 1. Tenta site_receipts (PDF oficial)
   if (json.site_receipts && json.site_receipts.length > 0) {
     const pdf = await baixarSiteReceipt(json.site_receipts, pdfDir, filename);
     if (pdf) return pdf;
   }
-
-  // 2. Fallback: gera PDF com dados da API via Playwright
   const { chromium } = require('playwright');
   const linhas = dadosFallback.map(([k, v]) =>
     `<tr><td style="font-weight:bold;background:#f0f4ff;padding:8px 12px;border:1px solid #bbb;width:40%">${k}</td><td style="padding:8px 12px;border:1px solid #bbb">${v || '—'}</td></tr>`
   ).join('');
-
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
     body { font-family:Arial,sans-serif; padding:40px; color:#111; }
     h2 { color:#1a3a6b; margin-bottom:20px; }
@@ -91,7 +84,6 @@ async function obterPDF(json, cnpj, tipo, pdfDir, dadosFallback) {
   <div class="ok">✓ Situação: REGULAR / NEGATIVA</div>
   <div class="footer">Emitido em ${new Date().toLocaleDateString('pt-BR')} via API Infosimples</div>
   </body></html>`;
-
   if (!fs.existsSync(pdfDir)) fs.mkdirSync(pdfDir, { recursive: true });
   const filepath = path.join(pdfDir, filename);
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
@@ -167,20 +159,36 @@ async function emitirIBAMA(cnpj, pdfDir) {
 
 async function emitirCNDEstadual(cnpj, pdfDir, uf) {
   if (!uf) throw new Error('UF obrigatório para CND Estadual');
-  console.log(`[infosimples] CND Estadual ${uf} — ${cnpj}`);
-  const json = await chamarAPI('sefaz/certidao-debitos', { cnpj, uf });
-  const data = verificarResposta(json, `CND Estadual ${uf}`);
-  if (!data.conseguiu_emitir_certidao_negativa) {
-    throw new Error(data.mensagem || `Não foi possível emitir CND Estadual ${uf}`);
+  const ufUp = uf.toUpperCase();
+  const ufLow = uf.toLowerCase();
+  console.log(`[infosimples] CND Estadual ${ufUp} — ${cnpj}`);
+  const tentativas = [
+    { ep: 'sefaz/certidao-debitos',          params: { cnpj, uf: ufUp } },
+    { ep: `sefaz/${ufLow}/certidao-debitos`, params: { cnpj } },
+  ];
+  let ultimoErro;
+  for (const { ep, params } of tentativas) {
+    try {
+      const json = await chamarAPI(ep, params);
+      const data = verificarResposta(json, `CND Estadual ${ufUp}`);
+      if (data.conseguiu_emitir_certidao_negativa === false) {
+        throw new Error(data.mensagem || `Não foi possível emitir CND Estadual ${ufUp}`);
+      }
+      return obterPDF(json, cnpj, `cnd_estadual_${ufUp}`, pdfDir, [
+        ['Certidão', `CND Estadual — ${ufUp}`],
+        ['CNPJ', data.normalizado_cnpj || cnpj],
+        ['Razão Social', data.razao_social],
+        ['Situação', data.situacao || 'NEGATIVA — Regular'],
+        ['Código', data.certidao_codigo || data.numero_certidao],
+        ['Emissão', data.emissao_data],
+        ['Validade', data.validade_data],
+      ]);
+    } catch (e) {
+      ultimoErro = e;
+      console.log(`[infosimples] CND Estadual ${ufUp} — tentativa "${ep}" falhou: ${e.message}`);
+    }
   }
-  return obterPDF(json, cnpj, `cnd_estadual_${uf}`, pdfDir, [
-    ['Certidão', `CND Estadual — ${uf}`],
-    ['CNPJ', cnpj],
-    ['Situação', 'NEGATIVA — Regular'],
-    ['Código', data.certidao_codigo],
-    ['Emissão', data.emissao_data],
-    ['Validade', data.validade_data],
-  ]);
+  throw ultimoErro || new Error(`Falha ao emitir CND Estadual ${ufUp}`);
 }
 
 async function emitirINSS(cnpj, pdfDir) {
@@ -196,9 +204,89 @@ async function emitirINSS(cnpj, pdfDir) {
   ]);
 }
 
-module.exports = { emitirCNDMunicipal, emitirCNDFederal, emitirFGTS, emitirCNDT, emitirIBAMA, emitirCNDEstadual, emitirINSS };
+const MUNICIPIOS_ENDPOINTS = {
+  'ap/macapa':'pref/ap/macapa/cnd','ap/santana':'pref/ap/santana/cnd',
+  'ba/camacari':'pref/ba/camacari/cnd','ba/ilheus':'pref/ba/ilheus/cnd',
+  'ba/juazeiro':'pref/ba/juazeiro/cnd','ba/salvador':'pref/ba/salvador/cnd',
+  'ce/caucaia':'pref/ce/caucaia/cnd','ce/fortaleza':'pref/ce/fortaleza/cnd',
+  'ce/jaguaretama':'pref/ce/jaguaretama/cnd',
+  'go/anapolis':'pref/go/anapolis/cnd','go/aparecida-de-goiania':'pref/go/aparecida-goiania/cnd',
+  'go/aparecida-goiania':'pref/go/aparecida-goiania/cnd','go/campos-verdes':'pref/go/campos-verdes/cnd',
+  'go/catalao':'pref/go/catalao/cnd','go/firminopolis':'pref/go/firminopolis/cnd',
+  'go/goiania':'pref/go/goiania/cnd','go/itumbiara':'pref/go/itumbiara/cnd',
+  'go/jatai':'pref/go/jatai/cnd','go/morrinhos':'pref/go/morrinhos/cnd',
+  'go/rio-verde':'pref/go/rio-verde/cnd','go/uruacu':'pref/go/uruacu/cnd',
+  'ma/balsas':'pref/ma/balsas/cnd','ma/sao-luis':'pref/ma/sao-luis/cnd',
+  'mg/araujos':'pref/mg/araujos/cnd','mg/belo-horizonte':'pref/mg/belo-horizonte/cnd',
+  'mg/betim':'pref/mg/betim/cnd','mg/contagem':'pref/mg/contagem/cnd',
+  'mg/divinopolis':'pref/mg/divinopolis/cnd','mg/dores-do-indaia':'pref/mg/dores-indaia/cnd',
+  'mg/dores-indaia':'pref/mg/dores-indaia/cnd','mg/itauna':'pref/mg/itauna/cnd',
+  'mg/janauba':'pref/mg/janauba/cnd','mg/juatuba':'pref/mg/juatuba/cnd',
+  'mg/luz':'pref/mg/luz/cnd','mg/martinho-campos':'pref/mg/martinho-campos/cnd',
+  'mg/montes-claros':'pref/mg/montes-claros/cnd','mg/nova-serrana':'pref/mg/nova-serrana/cnd',
+  'mg/para-de-minas':'pref/mg/para-minas/cnd','mg/para-minas':'pref/mg/para-minas/cnd',
+  'mg/santa-vitoria':'pref/mg/santa-vitoria/cnd','mg/uba':'pref/mg/uba/cnd',
+  'mg/uberaba':'pref/mg/uberaba/cnd','mg/uberlandia':'pref/mg/uberlandia/cnd',
+  'ms/chapadao-do-sul':'pref/ms/chapadao-do-sul/cnd','ms/mundo-novo':'pref/ms/mundo-novo/cnd',
+  'ms/navirai':'pref/ms/navirai/cnd','mt/cuiaba':'pref/mt/cuiaba/cnd',
+  'mt/rondonopolis':'pref/mt/rondonopolis/cnd','pa/itaituba':'pref/pa/itaituba/cnd',
+  'pb/mataraca':'pref/pb/mataraca/cnd','pe/recife':'pref/pe/recife/cnd',
+  'pr/ampere':'pref/pr/ampere/cnd','pr/curitiba':'pref/pr/curitiba/cnd',
+  'pr/francisco-beltrao':'pref/pr/francisco-beltrao/cnd','pr/maringa':'pref/pr/maringa/cnd',
+  'rj/duque-de-caxias':'pref/rj/duque-de-caxias/cnd',
+  'rj/rio-de-janeiro':'pref/rj/rio-janeiro/cnd','rj/rio-janeiro':'pref/rj/rio-janeiro/cnd',
+  'rn/natal':'pref/rn/natal/cnd','rn/touros':'pref/rn/touros/cnd',
+  'rs/canela':'pref/rs/canela/cnd','rs/caxias-do-sul':'pref/rs/caxias-do-sul/cnd',
+  'rs/montenegro':'pref/rs/montenegro/cnd','rs/porto-alegre':'pref/rs/porto-alegre/cnd',
+  'rs/santa-cruz-do-sul':'pref/rs/santa-cruz-do-sul/cnd','rs/tres-coroas':'pref/rs/tres-coroas/cnd',
+  'sc/balneario-camboriu':'pref/sc/balneario/cnd','sc/balneario':'pref/sc/balneario/cnd',
+  'sc/blumenau':'pref/sc/blumenau/cnd','sc/florianopolis':'pref/sc/florianopolis/cnd',
+  'sc/imbituba':'pref/sc/imbituba/cnd','sc/itajai':'pref/sc/itajai/cnd',
+  'sc/joinville':'pref/sc/joinville/cnd','se/laranjeiras':'pref/se/laranjeiras/cnd',
+  'sp/campinas':'pref/sp/campinas/cnd','sp/guarulhos':'pref/sp/guarulhos/cnd',
+  'sp/hortolandia':'pref/sp/hortolandia/cnd','sp/mairipora':'pref/sp/mairipora/cnd',
+  'sp/ribeirao-preto':'pref/sp/ribeirao-preto/cnd',
+  'sp/sao-bernardo-do-campo':'pref/sp/sao-bernardo/cnd','sp/sao-bernardo':'pref/sp/sao-bernardo/cnd',
+  'sp/sao-carlos':'pref/sp/sao-carlos/cnd',
+  'sp/sao-paulo':'pref/sp/sao-paulo/ctm',
+  'to/colinas':'pref/to/colinas/cnd','to/palmas':'pref/to/palmas/cnd',
+};
 
-async function emitirCNDMunicipal(cnpj, pdfDir, uf) {
-  const { emitirCNDMunicipal: emitirMunicipal } = require('./cnd-municipal');
-  return await emitirMunicipal(cnpj, pdfDir, uf);
+function normalizarSlug(s) {
+  return String(s || '').toLowerCase().trim()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-')
+    .replace(/-+/g, '-').replace(/^-|-$/g, '');
 }
+
+function resolverEndpointMunicipal(uf, municipio) {
+  if (!uf || !municipio) return null;
+  const chave = `${uf.toLowerCase()}/${normalizarSlug(municipio)}`;
+  return MUNICIPIOS_ENDPOINTS[chave] || null;
+}
+
+async function emitirCNDMunicipal(cnpj, pdfDir, uf, municipio) {
+  if (!uf) throw new Error('UF obrigatório para CND Municipal');
+  if (!municipio) throw new Error('Município obrigatório para CND Municipal');
+  const ufUp = uf.toUpperCase();
+  const endpoint = resolverEndpointMunicipal(uf, municipio);
+  if (!endpoint) {
+    throw new Error(`Município "${municipio}/${ufUp}" ainda não suportado pela Infosimples. Verifique api.infosimples.com`);
+  }
+  console.log(`[infosimples] CND Municipal ${municipio}/${ufUp} — ${endpoint} — ${cnpj}`);
+  const json = await chamarAPI(endpoint, { cnpj });
+  const data = verificarResposta(json, `CND Municipal ${municipio}/${ufUp}`);
+  if (data.conseguiu_emitir_certidao_negativa === false) {
+    throw new Error(data.mensagem || `Não foi possível emitir CND Municipal ${municipio}/${ufUp}`);
+  }
+  return obterPDF(json, cnpj, `cnd_municipal_${ufUp}`, pdfDir, [
+    ['Certidão', `ISS / CND Municipal — ${municipio}/${ufUp}`],
+    ['CNPJ', data.normalizado_cnpj || cnpj],
+    ['Razão Social', data.razao_social],
+    ['Situação', data.situacao || 'NEGATIVA — Regular'],
+    ['Emissão', data.emissao_data],
+    ['Validade', data.validade_data],
+  ]);
+}
+
+module.exports = { emitirCNDMunicipal, emitirCNDFederal, emitirFGTS, emitirCNDT, emitirIBAMA, emitirCNDEstadual, emitirINSS };
